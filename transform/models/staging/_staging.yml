@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: stg_dip__vorgang
+    description: Vorgänge aus der DIP-API, dedupliziert (neueste Version je ID).
+    columns:
+      - name: vorgang_id
+        data_tests: [unique, not_null]
+      - name: wahlperiode
+        data_tests: [not_null]
+  - name: stg_dip__drucksache
+    description: Drucksachen aus der DIP-API.
+    columns:
+      - name: drucksache_id
+        data_tests: [unique, not_null]
+  - name: stg_dip__person
+    description: Personen aus der DIP-API.
+    columns:
+      - name: person_id
+        data_tests: [unique, not_null]

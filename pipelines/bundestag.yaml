@@ -1,0 +1,27 @@
+# Pipeline: DIP-API des Bundestags -> Data Lake (Parquet)
+name: bundestag_dip
+
+source:
+  type: dip
+  api_key: ${DIP_API_KEY}          # aus Umgebung / .env, nie im Git
+  page_delay: 0.5                   # Sekunden zwischen Seiten (API schonen)
+
+destination:
+  lake_path: data/lake
+  state_path: data/metadata.sqlite
+
+# initial_start: ab wann beim allerersten Lauf geladen wird (f.aktualisiert.start).
+# params: zusätzliche Filter der DIP-API, z. B. f.wahlperiode.
+streams:
+  - name: vorgang
+    initial_start: "2025-01-01T00:00:00"
+    params:
+      f.wahlperiode: 21
+  - name: drucksache
+    initial_start: "2025-01-01T00:00:00"
+    params:
+      f.wahlperiode: 21
+  - name: person
+    initial_start: "2025-01-01T00:00:00"
+    params:
+      f.wahlperiode: 21

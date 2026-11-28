@@ -1,0 +1,7 @@
+dataplatform:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DATAPLATFORM_WAREHOUSE_PATH', '../data/warehouse.duckdb') }}"
+      threads: 4
