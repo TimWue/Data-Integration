@@ -39,7 +39,7 @@ def cmd_run(args) -> int:
         print(f"{r.stream:<20} {r.status:<8} {r.records:>8} Datensätze  Cursor: {r.cursor}")
         if r.error:
             print(f"    Fehler: {r.error}")
-    return 0 if all(r.status == "success" for r in results) else 1
+    return 0 if all(r.status in ("success", "partial") for r in results) else 1
 
 
 def cmd_status(args) -> int:

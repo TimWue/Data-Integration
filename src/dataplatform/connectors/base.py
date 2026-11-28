@@ -13,6 +13,9 @@ class Batch:
 
     records: list[dict]
     cursor: str | None
+    # True, wenn der Lauf vorzeitig endete (z. B. max_pages). Der Runner darf den
+    # Cursor dann NICHT fortschreiben, weil die API nicht nach `aktualisiert` sortiert.
+    truncated: bool = False
 
 
 class Source(ABC):

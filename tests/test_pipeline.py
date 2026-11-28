@@ -88,6 +88,22 @@ def test_incremental_run_only_fetches_changes(pipeline_file, tmp_path):
     assert [r[0] for r in _lake_rows(tmp_path)] == ["1", "2", "2", "3"]
 
 
+def test_truncated_run_does_not_advance_cursor(pipeline_file, tmp_path):
+    # API liefert unsortiert: der neueste Datensatz kommt zuerst
+    fake = FakeDip({"vorgang": [
+        vorgang(1, "2025-09-01T10:00:00+02:00"),
+        vorgang(2, "2025-02-01T10:00:00+01:00"),
+        vorgang(3, "2025-03-01T10:00:00+01:00"),
+    ]})
+    cfg = load_pipeline(pipeline_file)
+    [res] = run_pipeline(cfg, source_overrides={"transport": fake.transport(), "max_pages": 1})
+
+    assert res.status == "partial"
+    assert res.records == 2
+    store = StateStore(tmp_path / "meta.sqlite")
+    assert store.get_cursor("test_dip", "vorgang") is None  # Vorgang 3 noch nicht geladen
+
+
 def test_failed_run_does_not_advance_state(pipeline_file, tmp_path):
     fake = FakeDip({"vorgang": [vorgang(1, "2025-02-01T10:00:00+01:00")]}, fail_endpoints={"vorgang"})
     [res] = _run(pipeline_file, fake)

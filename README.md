@@ -30,7 +30,10 @@ DIP-API des Bundestags ──► Python-Extractor ──► Data Lake (Parquet, 
 - **Inkrementell & idempotent:** Abfrage mit `f.aktualisiert.start` ab dem letzten
   gesehenen Zeitstempel. Überschneidungen sind gewollt; dbt behält pro ID die neueste Version.
 - **State erst nach Erfolg:** Schlägt ein Lauf fehl, bleibt der Cursor stehen,
-  der nächste Lauf holt alles nach.
+  der nächste Lauf holt alles nach. Die DIP-API liefert **nicht** nach `aktualisiert`
+  sortiert; ein mit `--max-pages` abgebrochener Lauf endet daher als `partial`
+  und schreibt den Cursor ebenfalls nicht fort.
+- **API-Key im Header** (`Authorization: ApiKey …`), nicht in der URL.
 - **Lake ist append-only:** Historie bleibt erhalten, Warehouse jederzeit neu baubar.
 
 ## Setup
@@ -48,7 +51,7 @@ API-Doku: <https://search.dip.bundestag.de/api/v1/openapi.yaml>.
 ## Benutzung
 
 ```bash
-# Extract & Load (zum Ausprobieren nur 2 Seiten je Stream)
+# Extract & Load (zum Ausprobieren nur 2 Seiten je Stream -> Status "partial")
 dataplatform run pipelines/bundestag.yaml --max-pages 2
 
 # Nur einen Stream, bzw. State zurücksetzen und neu laden
@@ -81,10 +84,13 @@ Die Tests laufen offline gegen eine simulierte DIP-API (`tests/fake_dip.py`) und
 prüfen Paginierung, inkrementelles Laden, Fehlerverhalten und den dbt-Build inkl.
 Deduplizierung.
 
+## Erfahrungswerte (Stand Nov. 2026, 21. Wahlperiode)
+
+Erstbeladung: ~20.800 Vorgänge, ~13.000 Drucksachen, 845 Personen in ca. 4 Minuten;
+ein inkrementeller Folgelauf dauert Sekunden.
+
 ## Offene Punkte / nächste Schritte
 
-- [ ] Gegen die echte API verifizieren: Feldnamen in den Staging-Modellen
-      (`person_roles`, `fundstelle.pdf_url`, …) und das Format von `f.aktualisiert.start`.
 - [ ] Weitere Streams: `plenarprotokoll`, `aktivitaet`, `vorgangsposition`, Volltexte.
 - [ ] Zweiter Connector (Datei-basiert): MdB-Stammdaten-XML von bundestag.de/opendata.
 - [ ] Alerting bei fehlgeschlagenen Läufen (Slack/E-Mail).

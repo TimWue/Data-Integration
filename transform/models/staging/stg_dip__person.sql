@@ -7,7 +7,9 @@ select
     payload ->> 'titel'                          as anzeigename,
     payload ->> 'namenszusatz'                   as namenszusatz,
     payload ->> 'typ'                            as typ,
-    payload -> 'person_roles' -> 0 ->> 'fraktion' as fraktion,
+    (payload -> 'fraktion')::varchar[]           as fraktionen,
+    (payload -> 'fraktion') ->> 0                 as fraktion,
+    (payload -> 'funktion')::varchar[]           as funktionen,
     (payload -> 'wahlperiode')::int[]            as wahlperioden,
     try_cast(aktualisiert as timestamptz)        as aktualisiert,
     _extracted_at

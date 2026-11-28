@@ -63,8 +63,12 @@ class DipSource(Source):
         self.page_delay = page_delay
         self.max_retries = max_retries
         self.max_pages = max_pages
+        # Key im Header statt als Query-Parameter: taucht so nicht in URLs/Logs auf.
         self._client = httpx.Client(
-            base_url=base_url, timeout=timeout, transport=transport
+            base_url=base_url,
+            timeout=timeout,
+            transport=transport,
+            headers={"Authorization": f"ApiKey {api_key}"},
         )
 
     def _get(self, endpoint: str, params: dict) -> dict:
@@ -72,7 +76,7 @@ class DipSource(Source):
             try:
                 resp = self._client.get(
                     f"/{endpoint}",
-                    params={**params, "apikey": self.api_key, "format": "json"},
+                    params={**params, "format": "json"},
                 )
             except httpx.TransportError as exc:
                 if attempt == self.max_retries:
@@ -112,12 +116,14 @@ class DipSource(Source):
                 "%s: Seite %d, %d Datensätze (gesamt laut API: %s)",
                 endpoint, pages, len(docs), data.get("numFound"),
             )
-            yield Batch(records=docs, cursor=max_seen)
-
             next_cursor = data.get("cursor")
-            if not docs or not next_cursor or next_cursor == page_cursor:
+            done = not docs or not next_cursor or next_cursor == page_cursor
+            truncated = not done and bool(self.max_pages) and pages >= self.max_pages
+            yield Batch(records=docs, cursor=max_seen, truncated=truncated)
+
+            if done:
                 break
-            if self.max_pages and pages >= self.max_pages:
+            if truncated:
                 log.info("%s: max_pages=%d erreicht", endpoint, self.max_pages)
                 break
             page_cursor = next_cursor

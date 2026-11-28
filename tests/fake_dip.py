@@ -26,7 +26,7 @@ class FakeDip:
     def handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         endpoint = request.url.path.rsplit("/", 1)[-1]
-        if request.url.params.get("apikey") != "test-key":
+        if request.headers.get("Authorization") != "ApiKey test-key":
             return httpx.Response(401, json={"message": "unauthorized"})
         if endpoint in self.fail_endpoints:
             return httpx.Response(400, json={"message": "bad request"})

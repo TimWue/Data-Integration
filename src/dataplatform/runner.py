@@ -54,14 +54,22 @@ def _run_stream(cfg, stream, source, state, full_refresh) -> StreamResult:
     writer = LakeWriter(cfg.lake_path, source.name, stream.name, run_id)
     total = 0
     new_cursor = cursor
+    truncated = False
     try:
         for batch in source.read(stream.endpoint, cursor, stream.params):
             total += writer.write_batch(batch.records)
             new_cursor = batch.cursor
+            truncated = truncated or batch.truncated
     except Exception as exc:  # Run als fehlgeschlagen markieren, State NICHT fortschreiben
         log.exception("Stream %s fehlgeschlagen", stream.name)
         state.finish_run(run_id, "failed", total, repr(exc))
         return StreamResult(stream.name, "failed", total, cursor, repr(exc))
+
+    if truncated:
+        # Teil-Lauf: Daten liegen im Lake, aber der Cursor bleibt stehen.
+        state.finish_run(run_id, "partial", total)
+        log.warning("%s: unvollständig geladen, Cursor bleibt bei %s", stream.name, cursor)
+        return StreamResult(stream.name, "partial", total, cursor)
 
     # State erst nach vollständig erfolgreichem Lauf fortschreiben.
     if new_cursor and new_cursor != cursor:
