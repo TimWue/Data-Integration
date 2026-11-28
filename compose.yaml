@@ -1,0 +1,37 @@
+# Bundestag Data Platform
+#
+#   docker compose up                          # einmal: Extract & Load, danach dbt-Transform
+#   docker compose --profile scheduler up -d   # regelmäßig (Intervall: SCHEDULE_INTERVAL_SECONDS)
+#   docker compose run --rm transform query "select * from marts.mart_drucksachen_pro_typ"
+#
+# Daten (Lake, State, Warehouse) landen auf dem Host in ./data.
+
+x-platform: &platform
+  build: .
+  image: bundestag-dataplatform:latest
+  env_file:
+    - path: .env
+      required: false
+  volumes:
+    - ./data:/app/data
+
+services:
+  extract:
+    <<: *platform
+    command: ["run", "pipelines/bundestag.yaml"]
+
+  transform:
+    <<: *platform
+    command: ["transform", "pipelines/bundestag.yaml"]
+    depends_on:
+      extract:
+        condition: service_completed_successfully
+
+  scheduler:
+    <<: *platform
+    profiles: ["scheduler"]
+    restart: unless-stopped
+    environment:
+      SCHEDULE_INTERVAL_SECONDS: ${SCHEDULE_INTERVAL_SECONDS:-21600}
+    entrypoint: ["/bin/sh", "/app/scripts/scheduler.sh"]
+    command: []

@@ -15,7 +15,7 @@ from .state import StateStore
 from .warehouse import query, raw_counts
 
 ROOT = Path(__file__).resolve().parents[2]
-TRANSFORM_DIR = ROOT / "transform"
+TRANSFORM_DIR = Path(os.environ.get("DATAPLATFORM_TRANSFORM_DIR", ROOT / "transform"))
 
 
 def _load_dotenv(path: Path = Path(".env")) -> None:

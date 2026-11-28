@@ -1,0 +1,9 @@
+.git
+.venv
+data
+.env
+**/__pycache__
+.pytest_cache
+transform/target
+transform/logs
+transform/dbt_packages

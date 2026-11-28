@@ -21,6 +21,7 @@ DIP-API des Bundestags ──► Python-Extractor ──► Data Lake (Parquet, 
 | Data Lake | `src/dataplatform/lake.py` | Rohdaten unverändert als JSON in Parquet, atomare Dateien |
 | State & Run-Historie | `src/dataplatform/state.py` | Cursor je Stream, Läufe mit Status/Anzahl/Fehler |
 | Runner & CLI | `src/dataplatform/runner.py`, `cli.py` | Orchestrierung, `run / status / transform / query` |
+| Betrieb | `pyproject.toml` + `uv.lock`, `Dockerfile`, `compose.yaml` | uv-Projekt, Container, Scheduler |
 | Transformation | `transform/` (dbt + DuckDB) | Deduplizieren, typisieren, Marts bauen, Tests |
 
 ### Wichtige Designentscheidungen
@@ -36,53 +37,78 @@ DIP-API des Bundestags ──► Python-Extractor ──► Data Lake (Parquet, 
 - **API-Key im Header** (`Authorization: ApiKey …`), nicht in der URL.
 - **Lake ist append-only:** Historie bleibt erhalten, Warehouse jederzeit neu baubar.
 
-## Setup
+## Setup (uv)
+
+Voraussetzung: [uv](https://docs.astral.sh/uv/).
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,transform]"
-cp .env.example .env   # DIP_API_KEY eintragen
+uv sync                  # legt .venv an, installiert alles aus uv.lock (inkl. dev)
+cp .env.example .env     # DIP_API_KEY eintragen
 ```
 
 Den aktuellen öffentlichen API-Key gibt es auf der
 [DIP-Hilfeseite](https://dip.bundestag.de/über-dip/hilfe/api);
 API-Doku: <https://search.dip.bundestag.de/api/v1/openapi.yaml>.
 
+Abhängigkeiten ändern: `uv add <paket>` bzw. `uv add --dev <paket>`, danach `uv.lock` mit committen.
+
 ## Benutzung
 
 ```bash
 # Extract & Load (zum Ausprobieren nur 2 Seiten je Stream -> Status "partial")
-dataplatform run pipelines/bundestag.yaml --max-pages 2
+uv run dataplatform run pipelines/bundestag.yaml --max-pages 2
 
 # Nur einen Stream, bzw. State zurücksetzen und neu laden
-dataplatform run pipelines/bundestag.yaml --stream vorgang
-dataplatform run pipelines/bundestag.yaml --stream vorgang --full-refresh
+uv run dataplatform run pipelines/bundestag.yaml --stream vorgang
+uv run dataplatform run pipelines/bundestag.yaml --stream vorgang --full-refresh
 
 # State, Läufe und Lake-Inhalt
-dataplatform status pipelines/bundestag.yaml
+uv run dataplatform status pipelines/bundestag.yaml
 
 # dbt-Modelle bauen + testen (Warehouse: data/warehouse.duckdb)
-dataplatform transform pipelines/bundestag.yaml
+uv run dataplatform transform pipelines/bundestag.yaml
 
 # Abfragen
-dataplatform query "select * from marts.mart_vorgaenge_pro_monat limit 20"
+uv run dataplatform query "select * from marts.mart_vorgaenge_pro_monat limit 20"
 ```
 
-Regelmäßig ausführen, z. B. per Cron:
+## Docker Compose
 
-```cron
-15 6 * * * cd /pfad/zum/repo && .venv/bin/dataplatform run pipelines/bundestag.yaml && .venv/bin/dataplatform transform pipelines/bundestag.yaml
+```bash
+cp .env.example .env                       # DIP_API_KEY eintragen
+docker compose up --build                  # einmalig: extract, danach transform
+docker compose run --rm transform query "select * from marts.mart_drucksachen_pro_typ"
+
+# Dauerbetrieb: alle 6 h laden + transformieren (Intervall per SCHEDULE_INTERVAL_SECONDS)
+docker compose --profile scheduler up -d --build
+docker compose logs -f scheduler
 ```
+
+| Service | Aufgabe |
+|---|---|
+| `extract` | `dataplatform run` – lädt aus der DIP-API in den Lake |
+| `transform` | `dataplatform transform` – dbt build; startet erst nach erfolgreichem `extract` |
+| `scheduler` | Profil `scheduler`: Schleife aus run + transform (`scripts/scheduler.sh`) |
+
+Alle Daten liegen auf dem Host in `./data` (Lake, `metadata.sqlite`, `warehouse.duckdb`),
+sodass man sie auch lokal mit `uv run dataplatform …` oder DuckDB ansehen kann.
+Der Container läuft als User mit UID 1000; `./data` muss für diesen beschreibbar sein
+(auf Linux ggf. `sudo chown -R 1000:1000 data`).
+
+Hinweise:
+- Nicht `scheduler` und `extract`/`transform` gleichzeitig laufen lassen: DuckDB erlaubt
+  nur einen Schreiber auf `warehouse.duckdb`.
+- Anderes Basis-Image (z. B. mit Firmen-CA): `docker compose build --build-arg PYTHON_IMAGE=…`.
 
 ## Tests
 
 ```bash
-pytest
+uv run pytest
 ```
 
 Die Tests laufen offline gegen eine simulierte DIP-API (`tests/fake_dip.py`) und
-prüfen Paginierung, inkrementelles Laden, Fehlerverhalten und den dbt-Build inkl.
-Deduplizierung.
+prüfen Paginierung, inkrementelles Laden, Teil-Läufe, Fehlerverhalten und den
+dbt-Build inkl. Deduplizierung.
 
 ## Erfahrungswerte (Stand Nov. 2026, 21. Wahlperiode)
 
