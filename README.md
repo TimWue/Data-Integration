@@ -11,6 +11,10 @@ DIP-API des Bundestags ──► Python-Extractor ──► Data Lake (Parquet, 
         data/metadata.sqlite                     staging (dedupliziert) → marts
 ```
 
+📐 **Ausführliche Doku mit Diagrammen:** [docs/](docs/README.md) –
+[Architektur](docs/architektur.md) · [Ablauf eines Laufs](docs/ablauf.md) ·
+[Datenmodell](docs/datenmodell.md) · [Betrieb](docs/betrieb.md)
+
 ## Bausteine
 
 | Teil | Ort | Aufgabe |
